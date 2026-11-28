@@ -1,6 +1,7 @@
 #%% imports
 import numpy as np
 import pandas as pd
+from pathlib import Path
 import matplotlib.pyplot as plt
 from IPython import get_ipython
 
@@ -12,13 +13,18 @@ pi = np.pi
 
 #%% read file
 
-df = pd.read_parquet("results/spray_timeseriesdf.parquet")
+case_path = Path("cases") / "case_0003"
+
+df = pd.read_parquet(case_path / "results" / "spray_summary.parquet")
 
 #%% plotting
 
+key = 'SMD_lag'
+
 plt.figure()
-plt.plot(df['t'], df['u'])
+plt.title(key)
+plt.plot(df['t'], (df[key]))
+# plt.plot(df['t'], (df['SMD_vof']))
 plt.minorticks_on()
 plt.grid(which='major', color='#dbdada', linestyle='-', lw=0.7)
 plt.grid(which='minor', color='#dbdada', linestyle=':', lw=0.5)
-

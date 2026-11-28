@@ -64,6 +64,43 @@ functions
         fields          ( p_rgh U alpha.fluid );
     }
 
+    removeAxisAlpha
+    {   
+        enabled         false;
+        type            coded;
+        libs            (utilityFunctionObjects);
+        name            removeAxisAlpha;
+
+        executeControl  timeStep;
+        executeInterval 1;
+        writeControl    none;
+
+        codeExecute
+        #{
+            const scalar rMin = 0.0005; // [m] cutoff radius near the axis
+
+            auto& alpha = const_cast<volScalarField&>
+            (
+                mesh().lookupObject<volScalarField>("alpha.fluid")
+            );
+
+            const vectorField& C = mesh().C().primitiveField();
+            scalarField& alphaIn = alpha.primitiveFieldRef();
+
+            forAll(C, celli)
+            {
+                // For x-axis symmetry (use hypot(C[celli].x(), C[celli].y()) if z-axis)
+                const scalar r = Foam::hypot(C[celli].y(), C[celli].z());
+                if (r <= rMin)
+                {
+                    alphaIn[celli] = 0.0;
+                }
+            }
+
+            alpha.correctBoundaryConditions();
+        #};
+    }
+
     planeDropletAnalysis
     {
         enabled         false;

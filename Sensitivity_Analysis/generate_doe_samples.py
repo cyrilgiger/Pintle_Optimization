@@ -11,7 +11,7 @@ from Functions.build_pintle_stl import build_pintle_stl
 from Functions.lhs_fun import get_dim_from_non_dim, verify_physics
 
 logging.basicConfig(
-    level=logging.DEBUG,
+    level=logging.INFO,
     format="%(levelname)s %(name)s.%(funcName)s: %(message)s",
 )
 

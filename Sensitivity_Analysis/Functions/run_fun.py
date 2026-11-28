@@ -409,7 +409,7 @@ def run_case(str_case_id: str, base_dir: Path, end_time: float, balance_int: flo
 
         if (current_time < end_time - 1e-7) and (state == "reconstructed par"):
             # subprocess.run("topoSet -latestTime >> log.balance 2>&1", shell=True, check=True)
-            subprocess.run(f"decomposePar -force -latestTime -case {str(case_dir)} >> log.balance 2>&1", shell=True, check=True)
+            subprocess.run(f"decomposePar -force -latestTime -constant -case {str(case_dir)} >> log.balance 2>&1", shell=True, check=True)
 
             # Remove the intermediate reconstructed folder in case_dir to save disk space
             if not keep_all:

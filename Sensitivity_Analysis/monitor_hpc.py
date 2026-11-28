@@ -21,7 +21,7 @@ SSH_TIMEOUT = 10
 # REMOTE SCRIPTS (Python 3.6+ compatible for RHEL/Rocky login nodes)
 # =====================================================================
 REMOTE_SCAN_SCRIPT = r"""
-import os, re, sys, glob, json, subprocess
+import os, re, sys, json, subprocess
 from datetime import datetime
 
 remote_dir = sys.argv[1]
@@ -41,7 +41,7 @@ def expand_array(spec):
     return ids
 
 def quick_tail(path, max_bytes=6144):
-    if not path or not os.path.exists(path):
+    if not path:
         return ""
     try:
         with open(path, "rb") as f:
@@ -54,19 +54,19 @@ def quick_tail(path, max_bytes=6144):
 
 def read_state_file(case_dir):
     state_path = os.path.join(case_dir, "state.txt")
-    if not os.path.isfile(state_path):
-        return "-"
     try:
         with open(state_path, "r", encoding="utf-8", errors="replace") as f:
             lines = [ln.strip() for ln in f.read().splitlines() if ln.strip()]
             return lines[0] if lines else "-"
+    except FileNotFoundError:
+        return "-"
     except Exception:
         return "read-error"
 
 slurm_tasks = {}
 try:
     res = subprocess.run(
-        ["squeue", "--me", "-h", "-o", "%i|%j|%T|%M|%R"],
+        ["squeue", "--me", "-r", "-h", "-o", "%i|%j|%T|%M|%R"],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         universal_newlines=True, timeout=5
     )
@@ -92,15 +92,30 @@ except Exception:
 
 task_ids = set(slurm_tasks.keys())
 if os.path.isdir(cases_dir):
-    for entry in os.listdir(cases_dir):
-        m = re.match(r"^case_(\d+)$", entry)
-        if m:
-            task_ids.add(int(m.group(1)))
+    with os.scandir(cases_dir) as it:
+        for entry in it:
+            m = re.match(r"^case_(\d+)$", entry.name)
+            if m:
+                task_ids.add(int(m.group(1)))
 
-for f in glob.glob(os.path.join(remote_dir, "job_*_*.out")):
-    m = re.search(r"job_\d+_(\d+)\.out$", os.path.basename(f))
-    if m:
-        task_ids.add(int(m.group(1)))
+# Single directory scan for all job_*.out / job_*.err files (fast on Lustre)
+out_files = {}  # tid -> (mtime, path, job_id)
+err_files = {}  # tid -> (mtime, path, job_id)
+if os.path.isdir(remote_dir):
+    with os.scandir(remote_dir) as it:
+        for entry in it:
+            m = re.match(r"^job_(\d+)_(\d+)\.(out|err)$", entry.name)
+            if not m:
+                continue
+            jid, tid_s, ext = m.group(1), int(m.group(2)), m.group(3)
+            task_ids.add(tid_s)
+            try:
+                mt = entry.stat().st_mtime
+            except OSError:
+                mt = 0.0
+            target = out_files if ext == "out" else err_files
+            if tid_s not in target or mt > target[tid_s][0]:
+                target[tid_s] = (mt, entry.path, jid)
 
 rows = []
 for tid in sorted(task_ids):
@@ -108,33 +123,31 @@ for tid in sorted(task_ids):
     case_dir = os.path.join(cases_dir, case_name)
     solver_state = read_state_file(case_dir)
 
-    out_matches = glob.glob(os.path.join(remote_dir, "job_*_{}.out".format(tid)))
-    err_matches = glob.glob(os.path.join(remote_dir, "job_*_{}.err".format(tid)))
-    latest_out = max(out_matches, key=os.path.getmtime) if out_matches else None
-    latest_err = max(err_matches, key=os.path.getmtime) if err_matches else None
-
-    file_job_id = "-"
-    ref = latest_out or latest_err
-    if ref:
-        m = re.search(r"job_(\d+)_\d+\.(out|err)$", os.path.basename(ref))
-        if m:
-            file_job_id = m.group(1)
+    latest_out = out_files[tid][1] if tid in out_files else None
+    latest_err = err_files[tid][1] if tid in err_files else None
+    file_job_id = (
+        out_files[tid][2] if tid in out_files
+        else (err_files[tid][2] if tid in err_files else "-")
+    )
 
     latest_log = None
     latest_mtime = 0.0
-    if os.path.isdir(case_dir):
+    case_exists = os.path.isdir(case_dir)
+    if case_exists:
         for lname in of_logs:
             p = os.path.join(case_dir, lname)
-            if os.path.exists(p):
+            try:
                 mt = os.path.getmtime(p)
                 if mt > latest_mtime:
                     latest_mtime = mt
                     latest_log = lname
+            except OSError:
+                pass
 
     if latest_log:
         ts = datetime.fromtimestamp(latest_mtime).strftime("%H:%M:%S")
         stage = "{} ({})".format(latest_log.replace("log.", ""), ts)
-    elif os.path.isdir(case_dir):
+    elif case_exists:
         stage = "Waiting for logs"
     else:
         stage = "-"
@@ -259,20 +272,51 @@ payload = {
 print(json.dumps(payload))
 """
 
-
 # =====================================================================
 # SSH RUNNER (Uses ControlMaster multiplexing on Linux/WSL2 for speed)
 # =====================================================================
+CONTROL_PATH = "/tmp/dash_hpc_mux_%r@%h:%p"
+
+
+def ensure_ssh_master() -> None:
+    if os.name != "posix":
+        return
+    # Check if master is already alive
+    check = subprocess.run(
+        ["ssh", "-S", CONTROL_PATH, "-O", "check", SSH_HOST],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if check.returncode == 0:
+        return
+    # Start background master with all stdio detached so it never leaks pipes
+    subprocess.run(
+        [
+            "ssh",
+            "-f", "-N",
+            "-o", f"ConnectTimeout={SSH_TIMEOUT}",
+            "-o", "BatchMode=yes",
+            "-o", "ControlMaster=yes",
+            "-o", f"ControlPath={CONTROL_PATH}",
+            "-o", "ControlPersist=10m",
+            SSH_HOST,
+        ],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=SSH_TIMEOUT + 2,
+    )
+
+
 def run_remote_python(script: str, args: list[str]) -> tuple[dict | None, str | None]:
     cmd = ["ssh", "-o", f"ConnectTimeout={SSH_TIMEOUT}", "-o", "BatchMode=yes"]
 
-    # Reuse single SSH socket on Linux/WSL2 so refreshes take ~40ms
     if os.name == "posix":
-        cmd.extend([
-            "-o", "ControlMaster=auto",
-            "-o", "ControlPath=/tmp/dash_hpc_mux_%r@%h:%p",
-            "-o", "ControlPersist=10m",
-        ])
+        try:
+            ensure_ssh_master()
+            cmd.extend(["-o", "ControlMaster=no", "-o", f"ControlPath={CONTROL_PATH}"])
+        except Exception:
+            pass  # Fall back to regular SSH if master setup fails
 
     cmd.extend([SSH_HOST, "python3", "-", *args])
 
@@ -397,7 +441,7 @@ app.layout = dbc.Container(
                     children=[
                         html.Div(
                             id="cases-table-container",
-                            style={"maxHeight": "380px", "overflowY": "auto"},
+                            style={"maxHeight": "450px", "overflowY": "auto"},
                         )
                     ],
                 ),
@@ -541,18 +585,23 @@ app.layout = dbc.Container(
 # =====================================================================
 clientside_callback(
     """
-    function(containerId) {
-        const container = document.getElementById(containerId);
+    function(children) {
+        const container = document.getElementById("cases-table-container");
         if (container && !container.dataset.dblclickAttached) {
             container.dataset.dblclickAttached = "true";
             container.addEventListener("dblclick", function(e) {
                 const row = e.target.closest("tr[data-task-id]");
-                if (row) {
+                if (!row) return;
+                const taskId = parseInt(row.dataset.taskId, 10);
+                if (window.dash_clientside && window.dash_clientside.set_props) {
+                    window.dash_clientside.set_props("selected-task-store", { data: taskId });
+                } else {
                     const input = document.getElementById("dblclick-bridge");
-                    const nativeSetter = Object.getOwnPropertyDescriptor(
+                    const setter = Object.getOwnPropertyDescriptor(
                         window.HTMLInputElement.prototype, "value"
                     ).set;
-                    nativeSetter.call(input, row.dataset.taskId + ":" + Date.now());
+                    if (input && input._valueTracker) input._valueTracker.setValue("");
+                    setter.call(input, taskId + ":" + Date.now());
                     input.dispatchEvent(new Event("input", { bubbles: true }));
                 }
             });
@@ -561,7 +610,7 @@ clientside_callback(
     }
     """,
     Output("cases-table-container", "title"),
-    Input("cases-table-container", "id"),
+    Input("cases-table-container", "children"),
 )
 
 

@@ -37,7 +37,7 @@ dynamicRefineFvMeshCoeffs
     maxRefinement    4;
 
     // Stop refinement if maxCells reached
-    maxCells         10000000;
+    maxCells         20000000;
 
     // Flux fields to correct on changed faces
     correctFluxes
