@@ -289,12 +289,14 @@ def run_case(str_case_id: str, base_dir: Path, end_time: float, balance_int: flo
     # Helper functions
     def latest_time():
         proc_dir = case_dir / "processor0"
-        times = numeric_times(proc_dir)
+        times = numeric_times(proc_dir) + numeric_times(case_dir)
         if not times:
-            raise RuntimeError(f"No written time directories found in {proc_dir}")
+            raise RuntimeError(f"No written time directories found in {proc_dir} or {case_dir}")
         return max(times)
 
     def numeric_times(directory):
+        if not directory.exists():
+            return []
         times = []
         for child in directory.iterdir():
             if child.is_dir():
@@ -409,7 +411,7 @@ def run_case(str_case_id: str, base_dir: Path, end_time: float, balance_int: flo
 
         if (current_time < end_time - 1e-7) and (state == "reconstructed par"):
             # subprocess.run("topoSet -latestTime >> log.balance 2>&1", shell=True, check=True)
-            subprocess.run(f"decomposePar -force -latestTime -constant -case {str(case_dir)} >> log.balance 2>&1", shell=True, check=True)
+            subprocess.run(f"decomposePar -force -latestTime -case {str(case_dir)} >> log.balance 2>&1", shell=True, check=True)
 
             # Remove the intermediate reconstructed folder in case_dir to save disk space
             if not keep_all:

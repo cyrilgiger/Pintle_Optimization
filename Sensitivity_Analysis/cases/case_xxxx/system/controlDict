@@ -77,7 +77,7 @@ functions
 
         codeExecute
         #{
-            const scalar rMin = 0.0005; // [m] cutoff radius near the axis
+            const scalar rMin = 2e-4; // [m] cutoff radius near the axis
 
             auto& alpha = const_cast<volScalarField&>
             (
