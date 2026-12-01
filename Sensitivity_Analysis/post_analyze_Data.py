@@ -136,7 +136,7 @@ for name in y_names:
 
 import shap
 
-target = "SMD_mean"
+target = "spray_angle_deg"
 scale = 1e6 if target == "SMD_mean" else 1.0
 
 model = GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=20)
@@ -151,6 +151,7 @@ shap_values = explainer.shap_values(X_eval)
 
 # Beeswarm plot shows both magnitude AND sign/direction of each parameter
 plt.figure()
+plt.title(f"Beeswarm plot for {target}", pad=25, fontweight='bold')
 shap.summary_plot(shap_values, X_eval, feature_names=names_var)
 
 #%% Correlation
@@ -179,6 +180,7 @@ ax.axvline(n_in, color="black", linewidth=1.5)
 #%% Optimization
 
 from scipy.optimize import differential_evolution
+from Functions.lhs_fun import get_dim_from_non_dim
 
 # Fit dedicated SMD_mean GP in microns
 y_smd_um = df_y["SMD_mean"].to_numpy() * 1e6
@@ -207,7 +209,6 @@ res = differential_evolution(
 )
 
 best_x = pd.Series(res.x, index=names_var)
-best_x["N_o"] = int(round(best_x["N_o"]))
 
 best_norm = ((best_x.to_numpy() - mu_vec) / sig_vec).reshape(1, -1)
 pred_mu, pred_sig = model_smd.predict(best_norm, return_std=True)
@@ -219,4 +220,48 @@ print(f"Best CFD case ({best_cfd_id}): {best_cfd_val:.2f} µm")
 print(f"GP optimum prediction:    {pred_mu[0]:.2f} ± {pred_sig[0]:.2f} µm\n")
 print(best_x)
 
-# %%
+
+# Get dimensional values___________________________________________________________________________
+# Pintle Post Values
+    # Overall dimensions
+wpr = 0.15              # [-]    , Wall thickness to pintle ratio (2*w_p / D_p)
+    # Fluid Guide 
+tgr = 0.05              # [-]    , Top radius to guide radius ratio r_t / r_g
+    # Orifices 
+Cdo = 0.742             # [-]    , LOx orifices discharge coefficient (approx)
+mdo = 1.57              # [kg/s] , LOx mass flow
+roo = 1154.0            # [kg/m3], LOx density
+
+# Fuel Values
+Cdf = 0.873             # [-]    , Fuel annulus discharge coefficient
+mdf = 1.01              # [kg/s] , Ethanol mass flow rate
+rof = 810.0             # [kg/m3], Ethanol density
+
+# Domain Dimensions 
+L_d = 85.0e-3           # [m]    , Domain length
+D_d = 110.85e-3         # [m]    , Domain diameter
+L_x = 10.0e-3           # [m]    , extension of ox and f channels in -x
+
+# Pressure Values
+p_c = 20.0e5            # [Pa]   , Chamber pressure
+
+FIXED_INPUTS_GET_DIM = {
+    "wpr": wpr,
+    "tgr": tgr,
+    "mdf": mdf,
+    "rof": rof,
+    "Cdf": Cdf,
+    "D_d": D_d,
+    "p_c": p_c,
+    "L_d": L_d,
+    "L_x": L_x,
+}
+
+d_des = best_x.to_dict()
+d_dim = get_dim_from_non_dim(**(FIXED_INPUTS_GET_DIM | d_des))
+
+for key, val in d_dim.items():
+    print(f"{key} : {val:.5g}")
+
+
+#%%
