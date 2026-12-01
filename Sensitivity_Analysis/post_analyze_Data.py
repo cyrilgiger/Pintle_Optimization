@@ -1,0 +1,222 @@
+#%% imports
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from pathlib import Path
+from sklearn.gaussian_process import GaussianProcessRegressor
+from sklearn.gaussian_process.kernels import Matern, ConstantKernel, WhiteKernel
+
+from IPython import get_ipython
+
+ipython = get_ipython()
+if ipython is not None:
+    ipython.run_line_magic("matplotlib", "widget")
+
+#%% Get data
+
+data_base_dir = Path().cwd() / "Data"
+
+list_data = []
+for case_dir in sorted(data_base_dir.iterdir()):
+    list_data.append(pd.read_parquet(case_dir / "results" / "spray_summary.parquet"))
+
+df_y = pd.concat(list_data).set_index("case_id")
+
+df_x_all = pd.read_csv("case_data.csv")
+df_x_all = df_x_all[df_x_all["case_id"].isin(df_y.index)].copy()
+df_x = df_x_all.set_index("case_id").filter(regex="^des_")
+mu, sig = (df_x.mean(), df_x.std())
+df_x_norm = (df_x - mu) / sig
+
+#%% Get and evaluate samples for plotting
+
+d2rd = np.pi / 180.0 
+
+# Pintle Post Values
+    # Overall Dimensions
+b_pcr = (0.15, 0.35)          # [-]  , Pintle diameter to chamber diameter ratio (D_p / D_d)
+b_skd = (0.70, 1.30)          # [-]  , Skip distance (L_p / D_p)
+    # Fluid Guide
+b_a_i = (0.0, 35*d2rd)        # [rad], Guide injection angle
+b_gpr = (0.01, 0.90)          # [-]  , Guide to pintle ratio (D_p / (2*r_g))
+    # Orifice Dimensions and Values
+b_N_o = (20, 40 + 1)          # [-]  , Number of orifices in each row (+ 1 to ensure equal bin widths with np.floor())
+b_a_o = (0.0, 35*d2rd)        # [rad], Orifice angle
+b_bf  = (0.40, 0.90)          # [-]  , Blockage factor
+b_sar = (0.10, 0.70)          # [-]  , Slit area ratio
+b_art = (1.00, 2.00)          # [-]  , Top orifice aspect ratio (l_t / w_t)
+b_arb = (1.00, 2.00)          # [-]  , Bottom orifice aspect ratio (l_b / w_b)
+b_rsl = (0.10, 0.25)          # [-]  , Row seperation distance to pintle length (d_r / L_p)
+
+# Pressure Values
+b_pdr = (0.15, 0.25)          # [-]  , Pressure drop to chamber pressure ratio (dp / p_c), input for t_a, target for dp_o
+
+# construction dict to get names and bounds arrays
+B_DESIGN_VAR = {
+    "pcr": b_pcr,
+    "skd": b_skd,
+    "a_i": b_a_i,
+    "gpr": b_gpr,
+    "N_o": b_N_o,
+    "a_o": b_a_o,
+    "bf" : b_bf,
+    "sar": b_sar,
+    "art": b_art,
+    "arb": b_arb,
+    "rsl": b_rsl,
+    "pdr": b_pdr,
+}
+
+names_var = tuple(B_DESIGN_VAR)
+
+#%% Projection Plot
+
+keyx1 = "pcr"
+keyx2 = "skd"
+
+keyz = "SMD_mean"
+
+base_case = "case_0025"
+
+# Define model_____________________________________________________________________________________
+
+n_features = df_x.shape[1]
+kernel = (ConstantKernel(1.0, (1e-3, 1e3)) 
+          * Matern(length_scale=np.ones(n_features), nu=1.5, length_scale_bounds=(1e-5, 1e5)) 
+          + WhiteKernel(noise_level=0.1, noise_level_bounds=(1e-5, 1e5)))
+model = GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=20)
+model.fit(df_x_norm.to_numpy(), df_y[keyz].to_numpy())
+
+# Create points____________________________________________________________________________________
+
+grid_res = 50
+x_range = np.linspace(B_DESIGN_VAR[keyx1][0], B_DESIGN_VAR[keyx1][1], grid_res)
+y_range = np.linspace(B_DESIGN_VAR[keyx2][0], B_DESIGN_VAR[keyx2][1], grid_res)
+X1_grid, X2_grid = np.meshgrid(x_range, y_range)
+samples_12 = np.column_stack((X1_grid.ravel(), X2_grid.ravel()))
+
+cols = [f"des_{k}" for k in names_var]
+base_row = df_x.loc[base_case, cols].to_numpy()
+
+samples_sc = np.tile(base_row, (samples_12.shape[0], 1))
+samples_sc[:, names_var.index(keyx1)] = samples_12[:, 0]
+samples_sc[:, names_var.index(keyx2)] = samples_12[:, 1]
+samples_st = (samples_sc - mu[cols].to_numpy()) / sig[cols].to_numpy()
+
+Z_pred = model.predict(samples_st)
+Z_grid = Z_pred.reshape((grid_res, grid_res))
+
+#%% Plotting
+
+scale = 1e6 if keyz == "SMD_mean" else 1
+
+fig, ax = plt.subplots()
+cf = ax.contourf(X1_grid, X2_grid, Z_grid * scale, levels=25, cmap="viridis")
+fig.colorbar(cf, ax=ax, label=keyz)
+ax.scatter(df_x[f"des_{keyx1}"], df_x[f"des_{keyx2}"], c="black", edgecolors="k", s=25)
+ax.scatter(df_x.loc[base_case, f"des_{keyx1}"], df_x.loc[base_case, f"des_{keyx2}"], c="red", marker="*", s=80, label=base_case)
+ax.set_xlabel(keyx1)
+ax.set_ylabel(keyx2)
+ax.legend(loc="upper right")
+
+
+#%% Length Scale Analysis
+
+# Check fitted length scales_______________________________________________________________________
+y_names = ['SMD_mean', 'spray_angle_deg', 'uniformity_std', 'ox_dp']
+for name in y_names:
+    model = GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=20)
+    model.fit(df_x_norm.to_numpy(), df_y[name].to_numpy())
+    length_scales = model.kernel_.k1.k2.length_scale
+    print(f"Length scales: {name}")
+    for idx in np.argsort(length_scales):
+        print(f"    {names_var[idx]}\t: {length_scales[idx]:.3f}")
+
+#%% SHAP Analysis
+
+import shap
+
+target = "SMD_mean"
+scale = 1e6 if target == "SMD_mean" else 1.0
+
+model = GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=20)
+model.fit(df_x_norm[cols].to_numpy(), df_y[target].to_numpy() * scale)
+
+X_eval = df_x_norm[cols].to_numpy()
+
+explainer = shap.KernelExplainer(model.predict, X_eval)
+shap_values = explainer.shap_values(X_eval)
+
+#%% plot
+
+# Beeswarm plot shows both magnitude AND sign/direction of each parameter
+plt.figure()
+shap.summary_plot(shap_values, X_eval, feature_names=names_var)
+
+#%% Correlation
+
+import seaborn as sns
+
+df_all = pd.concat([df_x[cols].set_axis(names_var, axis=1), df_y[y_names]], axis=1)
+corr = df_all.corr(method="spearman")
+
+fig, ax = plt.subplots(figsize=(10, 8), constrained_layout=True)
+sns.heatmap(corr, annot=True, fmt=".2f",
+    cmap="viridis",
+    vmin=-1,
+    vmax=1,
+    center=0,
+    square=True,
+    cbar_kws={"shrink": 0.8, "label": "Spearman Correlation"},
+    ax=ax,
+)
+
+# Divider between design inputs and CFD outputs
+n_in = len(names_var)
+ax.axhline(n_in, color="black", linewidth=1.5)
+ax.axvline(n_in, color="black", linewidth=1.5)
+
+#%% Optimization
+
+from scipy.optimize import differential_evolution
+
+# Fit dedicated SMD_mean GP in microns
+y_smd_um = df_y["SMD_mean"].to_numpy() * 1e6
+model_smd = GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=20)
+model_smd.fit(df_x_norm[cols].to_numpy(), y_smd_um)
+
+# Box bounds (with N_o upper bound set to 40 for integer search)
+bounds = [(20, 40) if k == "N_o" else B_DESIGN_VAR[k] for k in names_var]
+integrality = [1 if k == "N_o" else 0 for k in names_var]
+
+mu_vec = mu[cols].to_numpy()
+sig_vec = sig[cols].to_numpy()
+
+def obj_smd(x):
+    x_norm = ((x - mu_vec) / sig_vec).reshape(1, -1)
+    return float(model_smd.predict(x_norm)[0])
+
+res = differential_evolution(
+    obj_smd,
+    bounds=bounds,
+    integrality=integrality,
+    seed=42,
+    maxiter=10000,
+    popsize=20,
+    polish=False,
+)
+
+best_x = pd.Series(res.x, index=names_var)
+best_x["N_o"] = int(round(best_x["N_o"]))
+
+best_norm = ((best_x.to_numpy() - mu_vec) / sig_vec).reshape(1, -1)
+pred_mu, pred_sig = model_smd.predict(best_norm, return_std=True)
+
+best_cfd_id = df_y["SMD_mean"].idxmin()
+best_cfd_val = df_y.loc[best_cfd_id, "SMD_mean"] * 1e6
+
+print(f"Best CFD case ({best_cfd_id}): {best_cfd_val:.2f} µm")
+print(f"GP optimum prediction:    {pred_mu[0]:.2f} ± {pred_sig[0]:.2f} µm\n")
+print(best_x)
+
+# %%

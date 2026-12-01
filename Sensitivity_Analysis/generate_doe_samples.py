@@ -116,8 +116,6 @@ samples_sc = qmc.scale(sample=samples_01, l_bounds=bounds_var[:,0], u_bounds=bou
 
 #%% Apply checks to samples and store
 
-valid_records = []
-
 def evaluate_sample(sample):
     # Run geometry and theoretical checks______________________________________
     d_des = dict(zip(names_var, sample, strict=True))

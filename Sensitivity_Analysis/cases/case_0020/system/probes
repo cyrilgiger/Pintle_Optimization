@@ -1,0 +1,12 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      probes;
+}
+
+type            probes;
+libs            ("libsampling.so");
+fields          (p);
+probeLocations  ((0 0.009490890872923225 0.009490890872923225));

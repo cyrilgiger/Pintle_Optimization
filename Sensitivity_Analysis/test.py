@@ -13,17 +13,17 @@ pi = np.pi
 
 #%% read file
 
-case_path = Path("cases") / "case_0003"
+case_path = Path().cwd() / "Data" / "case_0020"
 
-df = pd.read_parquet(case_path / "results" / "spray_summary.parquet")
+df = pd.read_parquet(case_path / "results" / "spray_timeseries.parquet")
 
 #%% plotting
 
-key = 'SMD_lag'
+key = 'angle'
 
 plt.figure()
 plt.title(key)
-plt.plot(df['t'], (df[key]))
+plt.plot(df['t'], np.degrees(df[key]))
 # plt.plot(df['t'], (df['SMD_vof']))
 plt.minorticks_on()
 plt.grid(which='major', color='#dbdada', linestyle='-', lw=0.7)
