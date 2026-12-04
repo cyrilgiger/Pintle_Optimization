@@ -76,7 +76,7 @@ keyx2 = "skd"
 
 keyz = "SMD_mean"
 
-base_case = "case_0025"
+base_case = "case_0040"
 
 # Define model_____________________________________________________________________________________
 
@@ -176,6 +176,7 @@ sns.heatmap(corr, annot=True, fmt=".2f",
 n_in = len(names_var)
 ax.axhline(n_in, color="black", linewidth=1.5)
 ax.axvline(n_in, color="black", linewidth=1.5)
+plt.savefig("img/correlation_matrix.png", dpi=300, bbox_inches='tight')
 
 #%% Optimization
 
@@ -260,6 +261,7 @@ FIXED_INPUTS_GET_DIM = {
 d_des = best_x.to_dict()
 d_dim = get_dim_from_non_dim(**(FIXED_INPUTS_GET_DIM | d_des))
 
+print("")
 for key, val in d_dim.items():
     print(f"{key} : {val:.5g}")
 

@@ -333,9 +333,6 @@ def run_case(str_case_id: str, base_dir: Path, end_time: float, balance_int: flo
         if (case_dir / "0").is_dir():
             shutil.rmtree(case_dir / "0")
 
-        ctrl_dict = case_dir / "system/controlDict"
-        subprocess.run(f'foamDictionary {str(ctrl_dict)} -entry functions/planeDropletAnalysis/enabled -set false', shell=True, check=True)
-
         print("📂 Created 0 dir copy")
         if not os.path.isdir("0"): subprocess.run("cp -r 0.orig 0", shell=True, check=True)
 
@@ -374,6 +371,8 @@ def run_case(str_case_id: str, base_dir: Path, end_time: float, balance_int: flo
     print("🌟 Start time loop")
     current_time = latest_time()
     ctrl_dict = case_dir / "system/controlDict"
+
+    subprocess.run(f'foamDictionary {str(ctrl_dict)} -entry functions/planeDropletAnalysis/enabled -set false', shell=True, check=True)
 
     while ((current_time < end_time - 1e-7) or (state in {"ran", "reconstructed par mesh"})) and state not in {"run complete", "vof post processed"}:
 
@@ -425,7 +424,8 @@ def run_case(str_case_id: str, base_dir: Path, end_time: float, balance_int: flo
     current_time = latest_time()
     if current_time >= end_time - 1e-7:
         logger.info("Ran: %s", str_case_id)
-        state = "run complete"
-        state_file.write_text(state)
+        if state != "vof post processed":
+            state = "run complete"
+            state_file.write_text(state)
     else:
         logger.warning(f"Loop terminated at time {current_time:.4g} instead of end time {end_time:.4g} with state '{state}'")

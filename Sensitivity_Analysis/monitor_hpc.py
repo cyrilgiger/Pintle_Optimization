@@ -11,7 +11,7 @@ import dash_bootstrap_components as dbc
 # =====================================================================
 # CONFIG (Edit these or set HPC_HOST / HPC_DIR env vars)
 # =====================================================================
-SSH_HOST = os.environ.get("HPC_HOST", "giger@jed.epfl.ch")  # Or your ~/.ssh/config alias, e.g. "jed"
+SSH_HOST = os.environ.get("HPC_HOST", "giger@jed.hpc.epfl.ch")  # Or your ~/.ssh/config alias, e.g. "jed"
 REMOTE_DIR = os.environ.get("HPC_DIR", "/scratch/giger/Sensitivity_Analysis")
 JOB_NAME_FILTER = "pintle"  # Set to "" to show all your Slurm jobs
 SSH_TIMEOUT = 10
