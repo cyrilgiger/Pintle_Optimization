@@ -136,7 +136,7 @@ for name in y_names:
 
 import shap
 
-target = "spray_angle_deg"
+target = "SMD_mean"
 scale = 1e6 if target == "SMD_mean" else 1.0
 
 model = GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=20)
@@ -217,11 +217,6 @@ pred_mu, pred_sig = model_smd.predict(best_norm, return_std=True)
 best_cfd_id = df_y["SMD_mean"].idxmin()
 best_cfd_val = df_y.loc[best_cfd_id, "SMD_mean"] * 1e6
 
-print(f"Best CFD case ({best_cfd_id}): {best_cfd_val:.2f} µm")
-print(f"GP optimum prediction:    {pred_mu[0]:.2f} ± {pred_sig[0]:.2f} µm\n")
-print(best_x)
-
-
 # Get dimensional values___________________________________________________________________________
 # Pintle Post Values
     # Overall dimensions
@@ -261,9 +256,75 @@ FIXED_INPUTS_GET_DIM = {
 d_des = best_x.to_dict()
 d_dim = get_dim_from_non_dim(**(FIXED_INPUTS_GET_DIM | d_des))
 
-print("")
-for key, val in d_dim.items():
-    print(f"{key} : {val:.5g}")
+#%% Find output of optimal design
 
+# spray angle model
+model_spray = GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=20)
+model_spray.fit(df_x_norm[cols].to_numpy(), df_y["spray_angle_deg"])
+spray_mu, spray_sig = model_spray.predict(best_norm, return_std=True)
+
+# ox pressure drop
+model_dp_ox = GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=20)
+model_dp_ox.fit(df_x_norm[cols].to_numpy(), df_y["ox_dp"])
+dp_ox_mu, dp_ox_sig = model_dp_ox.predict(best_norm, return_std=True)
+
+# uniformity
+model_uniformity = GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=20)
+model_uniformity.fit(df_x_norm[cols].to_numpy(), df_y["uniformity_std"])
+uniformity_mu, uniformity_sig = model_uniformity.predict(best_norm, return_std=True)
+
+#%% Print design summary
+
+non_dim_units = {
+    "a_i": "rad",
+    "N_o": "count",
+    "a_o": "rad",
+}
+dim_units = {
+    "D_p": "m",
+    "L_p": "m",
+    "r_g": "m",
+    "r_t": "m",
+    "w_p": "m",
+    "a_i": "rad",
+    "w_t": "m",
+    "l_t": "m",
+    "w_b": "m",
+    "l_b": "m",
+    "d_r": "m",
+    "t_a": "m",
+    "a_o": "rad",
+    "N_o": "count",
+    "D_d": "m",
+    "L_d": "m",
+    "L_x": "m",
+}
+fuel_dp = p_c * best_x["pdr"]
+
+print("\n" + "=" * 58)
+print("OPTIMAL PINTLE DESIGN")
+print("=" * 58)
+print("\nSMD results")
+print(f"  Best CFD case ({best_cfd_id}): {best_cfd_val:.5f} µm")
+print(f"  GP optimum prediction:       {pred_mu[0]:.5f} ± {pred_sig[0]:.5f} µm")
+
+print("\nPredicted performance")
+print(f"  Spray angle:             {spray_mu[0]:.5g} ± {spray_sig[0]:.5f} deg")
+print(f"  Oxidizer pressure drop:  {dp_ox_mu[0]/1e5:.5g} ± {dp_ox_sig[0]/1e5:.5f} bar")
+print(f"  Uniformity standard dev: {uniformity_mu[0]:.5g} ± {uniformity_sig[0]:.5g} [-]")
+
+print("\nNon-dimensional design variables")
+for name, value in best_x.items():
+    unit = non_dim_units.get(name, "-")
+    print(f"  {name:>4}  {value:>12.5g}  [{unit}]")
+
+print("\nDimensional geometry")
+for name, value in d_dim.items():
+    unit = dim_units[name]
+    print(f"  {name:>4}  {value:>12.5g}  [{unit}]")
+
+print("\nFuel pressure drop")
+print(f"  {fuel_dp:.5g} Pa ({fuel_dp / 1e5:.5g} bar)")
+print("=" * 58)
 
 #%%
