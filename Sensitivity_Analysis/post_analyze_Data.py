@@ -72,11 +72,11 @@ names_var = tuple(B_DESIGN_VAR)
 #%% Projection Plot
 
 keyx1 = "pcr"
-keyx2 = "skd"
+keyx2 = "pdr"
 
 keyz = "SMD_mean"
 
-base_case = "case_0040"
+base_case = "case_0027"
 
 # Define model_____________________________________________________________________________________
 
@@ -113,11 +113,14 @@ scale = 1e6 if keyz == "SMD_mean" else 1
 fig, ax = plt.subplots()
 cf = ax.contourf(X1_grid, X2_grid, Z_grid * scale, levels=25, cmap="viridis")
 fig.colorbar(cf, ax=ax, label=keyz)
-ax.scatter(df_x[f"des_{keyx1}"], df_x[f"des_{keyx2}"], c="black", edgecolors="k", s=25)
+ax.scatter(df_x[f"des_{keyx1}"], df_x[f"des_{keyx2}"], c="black", edgecolors="k", s=20)
 ax.scatter(df_x.loc[base_case, f"des_{keyx1}"], df_x.loc[base_case, f"des_{keyx2}"], c="red", marker="*", s=80, label=base_case)
 ax.set_xlabel(keyx1)
 ax.set_ylabel(keyx2)
 ax.legend(loc="upper right")
+fig.tight_layout()
+fig.show()
+fig.savefig(f"img/proj_{keyz}_{keyx1}_{keyx2}_{base_case}.png", dpi=300, bbox_inches='tight')
 
 
 #%% Length Scale Analysis
@@ -136,7 +139,7 @@ for name in y_names:
 
 import shap
 
-target = "SMD_mean"
+target = "ox_dp"
 scale = 1e6 if target == "SMD_mean" else 1.0
 
 model = GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=20)
@@ -153,6 +156,8 @@ shap_values = explainer.shap_values(X_eval)
 plt.figure()
 plt.title(f"Beeswarm plot for {target}", pad=25, fontweight='bold')
 shap.summary_plot(shap_values, X_eval, feature_names=names_var)
+plt.tight_layout()
+plt.savefig(f"img/Beeswarm_plot_{target}.png", dpi=300, bbox_inches='tight')
 
 #%% Correlation
 
