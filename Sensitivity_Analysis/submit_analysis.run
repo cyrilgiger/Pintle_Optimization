@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=pintle
-#SBATCH --array=0-1%8
+#SBATCH --array=0-49%16
 #SBATCH --nodes=1
 #SBATCH --ntasks=72
 #SBATCH --cpus-per-task=1

@@ -57,6 +57,63 @@ def get_dim_from_non_dim(
 
     return dim_dict
 
+def get_dim_from_non_dim_flat_bottom(
+        *,
+        pcr, # pintle to chamber diameter ratio
+        skd, # skip distance
+        # gpr, # guide to pintle radius ratio
+        # tgr, # top to guide radius ratio
+        wpr, # wall-thickness to pintle ratio
+        N_o, # number of orifices in each row
+        bf,  # blockage factor
+        sar, # bottom to total slit area ratio
+        art, # top slit aspect ratio
+        arb, # bottom slit aspect ratio
+        rsl, # row-distance to pintle length ratio
+        a_i, # injection angle fluid guide
+        a_o, # orifice angle
+
+        pdr, # pressure drop to chamber pressure ratio
+        mdf, # fuel mass flow rate
+        rof, # fuel density
+        Cdf, # fuel annulus discharge coefficient
+
+        D_d, # domain diameter (chamber diameter)
+        p_c, # chamber pressure
+        L_d, # domain length
+        L_x, # domain backwards extension
+    ):
+
+    # Pintle overall_______________________________________
+    D_p = pcr * D_d # pintle diameter
+    L_p = skd * D_p # pintle length
+
+    # r_g = D_p / (2*gpr) # guide radius
+    # r_t = tgr * r_g     # guide top radius
+
+    w_p = wpr * D_p / 2 # wall thickness
+
+    # Orifices_____________________________________________
+    K = np.sqrt((sar * (art + np.pi/4 - 1)) / ((1-sar)*(arb + np.pi/4 - 1)))
+
+    w_t = 1/(1+K) * np.pi * D_p/N_o * bf # top orifice width
+    w_b = K*w_t                          # bottom orifice width
+    l_t = art * w_t                      # top orifice length
+    l_b = arb * w_b                      # bottom orifice length
+    d_r = rsl * L_p                      # row spacing
+
+    # Fuel annulus_________________________________________
+    dp = pdr * p_c
+    Af = mdf / (Cdf * np.sqrt(2*rof*dp))
+    t_a = np.sqrt((D_p/2)**2 + Af / np.pi) - D_p/2
+
+    dim_dict = {"D_p": D_p, "L_p": L_p, # "r_g": r_g, "r_t": r_t, 
+                "w_p": w_p, "a_i": a_i,
+                "w_t": w_t, "l_t": l_t, "w_b": w_b, "l_b": l_b, "d_r": d_r, "t_a": t_a, "a_o": a_o, "N_o": N_o,
+                "D_d": D_d, "L_d": L_d, "L_x": L_x}
+
+    return dim_dict
+
 def verify_physics(
         *,
         N_o, # number of orifices in each row
