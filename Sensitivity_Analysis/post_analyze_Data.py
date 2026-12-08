@@ -14,7 +14,7 @@ if ipython is not None:
 
 #%% Get data
 
-data_base_dir = Path().cwd() / "Data"
+data_base_dir = Path(__file__).resolve().parent / "Data"
 
 list_data = []
 for case_dir in sorted(data_base_dir.iterdir()):

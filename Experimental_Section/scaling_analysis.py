@@ -29,13 +29,18 @@ si_f_w = CP.PropsSI('surface_tension', 'T', 290, 'Q', 0, 'Water')
 
 #%% calc
 
-md_o_w = np.sqrt((ro_o_w * si_o_w) / (ro_o_r * si_o_r)) * md_o_r * D_p_ratio**1.5
-md_f_w = np.sqrt((ro_f_w * si_f_w) / (ro_f_r * si_f_r)) * md_f_r * D_p_ratio**1.5
+md_o_w_we = np.sqrt((ro_o_w * si_o_w) / (ro_o_r * si_o_r)) * md_o_r * D_p_ratio**1.5
+md_f_w_we = np.sqrt((ro_f_w * si_f_w) / (ro_f_r * si_f_r)) * md_f_r * D_p_ratio**1.5
+md_o_w_mo = np.sqrt(ro_o_r / ro_o_w) * D_p_ratio * md_o_r
+md_f_w_mo = np.sqrt(ro_f_r / ro_f_w) * D_p_ratio * md_f_r
+
 
 plt.figure()
-plt.title('Weber Number Proportionality Conserved')
-plt.plot(D_p_ratio, md_o_w, label=r'$\dot m_{H_2O,ox}$')
-plt.plot(D_p_ratio, md_f_w, label=r'$\dot m_{H_2O,fuel}$')
+plt.title('Required Mass Flows vs. Test Setup Scale')
+plt.plot(D_p_ratio, md_o_w_we, label=r'$\dot m_{H_2O,ox,We}$')
+plt.plot(D_p_ratio, md_f_w_we, label=r'$\dot m_{H_2O,fuel,We}$')
+plt.plot(D_p_ratio, md_o_w_mo, label=r'$\dot m_{H_2O,ox,Mom.}$')
+plt.plot(D_p_ratio, md_f_w_mo, label=r'$\dot m_{H_2O,fuel,Mom.}$')
 plt.legend()
 plt.xlabel(r'$D_{p,H_2O} / D_{p}$')
 plt.ylabel(r'$\dot m$ [kg/s]')
@@ -44,4 +49,3 @@ plt.grid(which='major', color='#dbdada', linestyle='-', alpha=0.7)
 plt.grid(which='minor', color='#dbdada', linestyle=':', alpha=0.5)
 plt.tight_layout()
 plt.show()
-
