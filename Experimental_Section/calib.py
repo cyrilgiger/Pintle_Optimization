@@ -23,8 +23,8 @@ for data_file in data_root.glob("*.csv"):
 
 df = pd.concat(df_list, ignore_index=True)
 
-measurement = "M3_45_2"
-quantity = "M3 (g/s)"
+measurement = "M1_45_2"
+quantity = "M1 (g/s)"
 plt.figure()
 plt.title(f"{quantity} from file {measurement}")
 plt.plot('Time (s)', quantity, data=df.query(f"origin == '{measurement}'"))
@@ -36,10 +36,15 @@ plt.grid(which='minor', color='#dbdada', linestyle=':', alpha=0.5)
 
 #%% Integrate
 
+#%% Integrate
+
 total_mass = {}
 for origin, group in df.groupby("origin"):
-    clean = group[["Time (s)", "M3 (g/s)"]].dropna()
-    total_mass[origin] = float(np.trapezoid(y=clean["M3 (g/s)"], x=clean["Time (s)"]))
+    sensor = origin.split("_")[0]  # grabs 'M1' or 'M3'
+    col = f"{sensor} (g/s)"
+    
+    clean = group[["Time (s)", col]].dropna()
+    total_mass[origin] = float(np.trapezoid(y=clean[col], x=clean["Time (s)"]))
 
 #%% Measurements
 
@@ -48,7 +53,11 @@ total_mass_measured = {
     'M3_45_1' : 3.800,
     'M3_45_2' : 3.290,
     'M3_90_1' : 3.270,
-    'M3_90_2' : 2.735
+    'M3_90_2' : 2.735,
+    'M1_45_1' : 3.230,
+    'M1_45_2' : 3.170,
+    'M1_90_1' : 3.295,
+    'M1_90_2' : 3.320
 }
 
 df_cal = pd.DataFrame({
@@ -58,3 +67,4 @@ df_cal = pd.DataFrame({
 df_cal["Error (%)"] = 100 * (df_cal["Integrated (g)"] - df_cal["Measured (g)"]) / df_cal["Measured (g)"]
 
 print(df_cal.round(3))
+# %%

@@ -34,7 +34,6 @@ md_f_w_we = np.sqrt((ro_f_w * si_f_w) / (ro_f_r * si_f_r)) * md_f_r * D_p_ratio*
 md_o_w_mo = np.sqrt(ro_o_r / ro_o_w) * D_p_ratio * md_o_r
 md_f_w_mo = np.sqrt(ro_f_r / ro_f_w) * D_p_ratio * md_f_r
 
-
 plt.figure()
 plt.title('Required Mass Flows vs. Test Setup Scale')
 plt.plot(D_p_ratio, md_o_w_we, label=r'$\dot m_{H_2O,ox,We}$')

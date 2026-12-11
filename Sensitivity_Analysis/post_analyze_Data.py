@@ -139,7 +139,7 @@ for name in y_names:
 
 import shap
 
-target = "ox_dp"
+target = "SMD_mean"
 scale = 1e6 if target == "SMD_mean" else 1.0
 
 model = GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=20)

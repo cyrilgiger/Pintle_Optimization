@@ -26,7 +26,7 @@ from datetime import datetime
 
 remote_dir = sys.argv[1]
 job_filter = sys.argv[2]
-cases_dir = os.path.join(remote_dir, "cases")
+cases_dir = os.path.join(remote_dir, "cases2")
 of_logs = ["log.atomizationFoam", "log.init", "log.balance", "log.postprocess"]
 
 def expand_array(spec):
@@ -210,7 +210,7 @@ task_id = int(sys.argv[2])
 max_lines = int(sys.argv[3])
 
 case_name = "case_{:04d}".format(task_id)
-case_dir = os.path.join(remote_dir, "cases", case_name)
+case_dir = os.path.join(remote_dir, "cases2", case_name)
 
 def tail_file(filepath, n_lines):
     if not filepath or not os.path.exists(filepath):
