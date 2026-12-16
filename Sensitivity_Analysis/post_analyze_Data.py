@@ -332,4 +332,15 @@ print("\nFuel pressure drop")
 print(f"  {fuel_dp:.5g} Pa ({fuel_dp / 1e5:.5g} bar)")
 print("=" * 58)
 
-#%%
+#%% Export dim for solidworks
+
+export_keys = ["L_p", "w_p", "a_o", "N_o", "D_p", "d_r", "l_b", "w_b", "w_t", "l_t"]
+
+with open("solidworks_equations.txt", "w", encoding="utf-8") as f:
+    for key in export_keys:
+        if key == "N_o":
+            f.write(f'"{key}" = {int(d_dim[key])}\n')
+        elif key == "a_o":
+            f.write(f'"{key}" = {np.degrees(d_dim[key])}\n')
+        else:
+            f.write(f'"{key}" = {d_dim[key]}{dim_units[key]}\n')

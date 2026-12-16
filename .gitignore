@@ -34,6 +34,8 @@ log.*
 *.jpg
 *.png
 *.mp4
+*.dng
+*.tif
 
 # hpc temp files
 hpc_run/
