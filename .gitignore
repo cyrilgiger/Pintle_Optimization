@@ -31,11 +31,10 @@ log.*
 
 # images and videos
 *.bmp
-*.jpg
-*.png
 *.mp4
 *.dng
 *.tif
+Experimental_Section/img*/
 
 # hpc temp files
 hpc_run/

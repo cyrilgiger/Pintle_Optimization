@@ -1,7 +1,7 @@
 import shutil
 from pathlib import Path
 
-case_dir = Path("/home/cyrillyxj/Projects/Pintle_Optimization/Sensitivity_Analysis/cases/case_0020")
+case_dir = Path("/home/cyrillyxj/Projects/Pintle_Optimization/Sensitivity_Analysis/cases2/case_0008")
 proc_dirs = sorted(case_dir.glob("processor*"))
 if not proc_dirs:
     raise RuntimeError("Could not find processor dirs")

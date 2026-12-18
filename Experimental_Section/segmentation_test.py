@@ -7,6 +7,10 @@ from IPython import get_ipython
 from matplotlib.colors import ListedColormap
 from skimage.feature import blob_log
 from mpl_toolkits.axes_grid1 import make_axes_locatable
+from skimage.measure import find_contours
+from scipy.ndimage import find_objects
+import matplotlib.patches as mpatches
+import matplotlib.lines as mlines
 
 ipython = get_ipython()
 if ipython is not None:
@@ -59,19 +63,48 @@ masks, flows, styles = model.eval(
     max_size_fraction=0.01,
 )
 
+# Calculate equiavalent diameters
+diameters = []
+centers = []
+for label, slices in enumerate(find_objects(masks), start=1):
+    if slices is None:
+        continue
+
+    crop = np.pad((masks[slices] == label).astype(float), pad_width=1, constant_values=0.0)
+    contours = find_contours(crop, level=0.5)
+
+    perimeter = max(np.sum(np.hypot(np.diff(c[:, 0]), np.diff(c[:, 1]))) for c in contours)
+    area = np.sum((masks[slices] == label).astype(float))
+
+    diameters.append(4*area / perimeter)
+
+    m = masks[slices] == label
+    yc = (np.arange(slices[0].start, slices[0].stop)[:, None] * m).sum() / area
+    xc = (np.arange(slices[1].start, slices[1].stop)[None, :] * m).sum() / area
+
+    centers.append((xc, yc))
+
 print(f"Detected droplets: {masks.max()}")
 
 binary_mask = np.where(masks > 0, 255.0, np.nan)
 cyan_cmap = ListedColormap(["cyan"])
 
-plt.figure()
-plt.title("Cellpose-SAM (DL)")
-plt.imshow(img_orig, zorder=1)
-plt.imshow(binary_mask, cmap=cyan_cmap, alpha=0.6, zorder=3)  # tweak alpha to taste
-plt.minorticks_on()
-plt.grid(which="major", color="#3E736E", linestyle="-", alpha=0.7)
-plt.grid(which="minor", color="#3E736E", linestyle=":", alpha=0.5)
-plt.gca().set_aspect("equal", adjustable="box")
+#%% Plot Cellpose-SAM
+
+fig, ax = plt.subplots()
+ax.set_title("Cellpose-SAM (DL)")
+ax.imshow(img_orig, zorder=1)
+ax.imshow(binary_mask, cmap=cyan_cmap, zorder=3)
+for d, c in zip(diameters, centers):
+    ax.add_patch(plt.Circle(c, d / 2, color="#01132D", linewidth=1.2, fill=False, zorder=4))
+mask_handle = mpatches.Patch(color="cyan", alpha=0.6, label="Droplet Prediction")
+circle_handle = mlines.Line2D([], [], color="#01132D", linewidth=1.2, label="2D Hydraulic Diameter")
+ax.legend(handles=[mask_handle, circle_handle])
+ax.minorticks_on()
+ax.grid(which="major", color="#3E736E", linestyle="-", alpha=0.7)
+ax.grid(which="minor", color="#3E736E", linestyle=":", alpha=0.5)
+ax.set_aspect("equal", adjustable="box")
+plt.savefig("plots/cellpose.png",dpi=300,bbox_inches="tight")
 plt.show()
 
 fig, ax = plt.subplots(1, 2, figsize=(11, 4.5), layout="constrained")
@@ -128,4 +161,5 @@ for bx, by, r in zip(x, y, radii):
 plt.minorticks_on()
 plt.grid(which="major", color="#3E736E", linestyle="-", alpha=0.7)
 plt.grid(which="minor", color="#3E736E", linestyle=":", alpha=0.5)
+plt.savefig('plots/laplacian_of_gaussian.png', dpi=300, bbox_inches='tight')
 plt.show()
