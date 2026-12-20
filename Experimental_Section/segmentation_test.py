@@ -19,7 +19,7 @@ if ipython is not None:
 
 #%% Use native resolution (don't crush small droplets with max_resize)
 
-img_orig = io.imread("img4/shot_003.png")
+img_orig = io.imread("img_D0/shot_056.png")
 img = img_orig[:, :, :].astype(np.float32)
 
 #%% Dehaze and normalize image
@@ -46,6 +46,9 @@ img_norm = np.clip(clean / (p99 + 1e-6), 0, 1).astype(np.float32)
 fig, ax = plt.subplots()
 plt.title("Green Channel Pre-Processed")
 im = ax.imshow(img_norm)
+plt.minorticks_on()
+plt.grid(which="major", color="#48728B", linestyle="-", alpha=0.7)
+plt.grid(which="minor", color="#48728B", linestyle=":", alpha=0.5)
 plt.show()
 
 #%% DL blob segmentation
@@ -86,10 +89,10 @@ for label, slices in enumerate(find_objects(masks), start=1):
 
 print(f"Detected droplets: {masks.max()}")
 
+#%% Plot Cellpose-SAM
+
 binary_mask = np.where(masks > 0, 255.0, np.nan)
 cyan_cmap = ListedColormap(["cyan"])
-
-#%% Plot Cellpose-SAM
 
 fig, ax = plt.subplots()
 ax.set_title("Cellpose-SAM (DL)")

@@ -6,9 +6,9 @@ from Functions.build_pintle_stl import build_pintle_flat_bottom_stl
 
 #%% Design Variables
 
-b_pcr = (0.15, 0.35)          # [-]  , Pintle diameter to chamber diameter ratio (D_p / D_d)
-b_N_o = (20,   40)            # [-]  , Number of orifices in each row
-b_pdr = (0.15, 0.25)          # [-]  , Pressure drop to chamber pressure ratio (dp / p_c), input for t_a, target for dp_o
+b_pcr = (0.20, 0.30)          # [-]  , Pintle diameter to chamber diameter ratio (D_p / D_d)
+b_N_o = (25,   35)            # [-]  , Number of orifices in each row
+b_pdr = (0.175, 0.225)        # [-]  , Pressure drop to chamber pressure ratio (dp / p_c), input for t_a, target for dp_o
 
 # construction dict to get names and bounds arrays
 B_DESIGN_VAR = {
@@ -17,6 +17,8 @@ B_DESIGN_VAR = {
     "pdr": b_pdr,
 }
 names_var = tuple(B_DESIGN_VAR)
+
+SCALE = 2/3
 
 #%% Remaining fixed variables
 
@@ -94,13 +96,13 @@ for p_l in parameter_level_matrix:
 
 #%% Export for solidworks
 
-export_keys = ["L_p", "w_p", "a_o", "N_o", "D_p", "d_r", "l_b", "w_b", "w_t", "l_t"]
+export_keys = ["L_p", "w_p", "a_o", "N_o", "D_p", "d_r", "l_b", "w_b", "w_t", "l_t", ]
 
 OUT_DIR = Path.cwd() / "SW_Ortho_Arrays"
 Path.mkdir(OUT_DIR, exist_ok=True)
 
 for i, d_dim in enumerate(d_dim_list):
-    FILE_NAME = f"SE_Ortho_{i:01d}"
+    FILE_NAME = f"SE_Ortho_{i:01d}.txt"
     with open(OUT_DIR / FILE_NAME, "w", encoding="utf-8") as f:
         for key in export_keys:
             if key == "N_o":
@@ -108,4 +110,4 @@ for i, d_dim in enumerate(d_dim_list):
             elif key == "a_o":
                 f.write(f'"{key}" = {np.degrees(d_dim[key])}\n')
             else:
-                f.write(f'"{key}" = {d_dim[key]}m\n')
+                f.write(f'"{key}" = {d_dim[key] * SCALE}m\n')
