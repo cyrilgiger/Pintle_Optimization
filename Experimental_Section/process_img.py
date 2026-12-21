@@ -11,7 +11,7 @@ if ipython is not None:
 
 #%% Define target
 
-data_name = "img_D1"
+data_name = "img_D2_2"
 
 DATA_ROOT = Path(__file__).parent
 
