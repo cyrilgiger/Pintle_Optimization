@@ -111,9 +111,49 @@ ax.set_xlabel(keyx1)
 ax.set_ylabel(keyx2)
 ax.legend(loc="upper right")
 fig.tight_layout()
-fig.show()
 fig.savefig(f"img/2proj_{keyz}_{keyx1}_{keyx2}_{base_case}.png", dpi=300, bbox_inches='tight')
 
+#%%
+
+from sklearn.model_selection import LeaveOneOut, cross_val_predict
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import r2_score, root_mean_squared_error
+
+target = "spray_angle_deg"
+scale = 1e6 if target == "SMD_mean" else 1.0
+
+X = df_x[cols].to_numpy()
+y = df_y[target].to_numpy() * scale
+
+pipe = make_pipeline(
+    StandardScaler(),
+    RandomForestRegressor(n_estimators=1000, max_depth=None),
+)
+
+# kernel = ConstantKernel() * Matern(length_scale=1.0, nu=2.5) + WhiteKernel(noise_level=0.2)
+
+# pipe = make_pipeline(
+#     StandardScaler(),
+#     GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=20)
+# )
+
+y_loo = cross_val_predict(pipe, X, y, cv=LeaveOneOut(), n_jobs=-1,verbose=False)
+
+r2_loo = r2_score(y, y_loo)
+
+print(f"LOO R^2 ({target}):  {r2_loo:.3f}")
+
+plt.figure()
+line = np.linspace(min(np.concat((y,y_loo))), max(np.concat((y,y_loo))), 2)
+plt.plot(line, line, color='black', linestyle='--', lw=0.7)
+plt.scatter(y,y_loo,s=25, zorder=3)
+plt.minorticks_on()
+plt.grid(which="major", color="#dbdada", linestyle="-", alpha=0.7)
+plt.grid(which="minor", color="#dbdada", linestyle=":", alpha=0.5)
+plt.xlabel("Ground Truth")
+plt.ylabel("Prediction")
 
 #%% Length Scale Analysis
 
@@ -135,6 +175,7 @@ target = "SMD_mean"
 scale = 1e6 if target == "SMD_mean" else 1.0
 
 model = GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=20)
+# model = RandomForestRegressor(n_estimators=1000)
 model.fit(df_x_norm[cols].to_numpy(), df_y[target].to_numpy() * scale)
 
 X_eval = df_x_norm[cols].to_numpy()
@@ -333,7 +374,7 @@ print("=" * 58)
 
 #%% Export dim for solidworks
 
-export_keys = ["L_p", "w_p", "a_o", "N_o", "D_p", "d_r", "l_b", "w_b", "w_t", "l_t"]
+export_keys = ["L_p", "a_o", "N_o", "D_p", "d_r", "l_b", "w_b", "w_t", "l_t"]
 
 with open("solidworks_equations.txt", "w", encoding="utf-8") as f:
     for key in export_keys:
@@ -343,48 +384,3 @@ with open("solidworks_equations.txt", "w", encoding="utf-8") as f:
             f.write(f'"{key}" = {np.degrees(d_dim[key])}\n')
         else:
             f.write(f'"{key}" = {d_dim[key]}{dim_units[key]}\n')
-
-#%%
-
-# from scipy.optimize import minimize
-
-# # Continuous bounds (everything except N_o)
-# cont_keys = [k for k in names_var if k != "N_o"]
-# cont_idx = [names_var.index(k) for k in cont_keys]
-# n_o_idx = names_var.index("N_o")
-# cont_bounds = [B_DESIGN_VAR[k] for k in cont_keys]
-
-# rng = np.random.default_rng(42)
-# top_cases = df_y["SMD_mean"].nsmallest(5).index
-
-# best_val = np.inf
-# best_vec = None
-
-# for n_o in range(20, 31):  # or range(20, 31) to stay in-domain
-#     def obj(x_cont):
-#         x = np.empty(len(names_var))
-#         x[cont_idx] = x_cont
-#         x[n_o_idx] = n_o
-#         x_norm = ((x - mu_vec) / sig_vec).reshape(1, -1)
-#         return float(model_smd.predict(x_norm)[0])
-
-#     # Starts: random LHS-style points + top 5 CFD cases
-#     starts = [
-#         rng.uniform([b[0] for b in cont_bounds], [b[1] for b in cont_bounds])
-#         for _ in range(20)
-#     ]
-#     for cid in top_cases:
-#         starts.append(df_x.loc[cid, [f"des_{k}" for k in cont_keys]].to_numpy())
-
-#     for x0 in starts:
-#         res = minimize(obj, x0, method="L-BFGS-B", bounds=cont_bounds)
-#         if res.fun < best_val:
-#             best_val = res.fun
-#             vec = np.empty(len(names_var))
-#             vec[cont_idx] = res.x
-#             vec[n_o_idx] = n_o
-#             best_vec = vec
-
-# best_x = pd.Series(best_vec, index=names_var)
-# best_norm = ((best_x.to_numpy() - mu_vec) / sig_vec).reshape(1, -1)
-# pred_mu, pred_sig = model_smd.predict(best_norm, return_std=True)
