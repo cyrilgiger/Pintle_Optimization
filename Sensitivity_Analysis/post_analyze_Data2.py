@@ -63,7 +63,7 @@ names_var = tuple(B_DESIGN_VAR)
 
 #%% Projection Plot
 
-keyx1 = "a_o"
+keyx1 = "pcr"
 keyx2 = "sar"
 
 keyz = "SMD_mean"
@@ -120,24 +120,43 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import r2_score, root_mean_squared_error
+from sklearn.svm import SVR
 
-target = "spray_angle_deg"
-scale = 1e6 if target == "SMD_mean" else 1.0
+target = "SMD_mean"
+log_toggle = False
+
+if target == "SMD_mean":
+    scale = 1e6
+elif target == "ox_dp":
+    scale = 1e-5
+else:
+    scale = 1.0
 
 X = df_x[cols].to_numpy()
-y = df_y[target].to_numpy() * scale
+if log_toggle:
+    y = np.log(df_y[target].to_numpy())
+else:
+    y = df_y[target].to_numpy() * scale
 
-pipe = make_pipeline(
-    StandardScaler(),
-    RandomForestRegressor(n_estimators=1000, max_depth=None),
-)
+# pipe = make_pipeline(
+#     StandardScaler(),
+#     RandomForestRegressor(n_estimators=1000, max_depth=None),
+# )
 
-# kernel = ConstantKernel() * Matern(length_scale=1.0, nu=2.5) + WhiteKernel(noise_level=0.2)
+# kernel = ConstantKernel() * Matern(length_scale=1.0, nu=0.5) + WhiteKernel(noise_level=0.001)
+# # kernel = (ConstantKernel(1.0, (1e-3, 1e3)) 
+# #           * Matern(length_scale=np.ones(n_features), nu=1.5, length_scale_bounds=(1e-5, 1e5)) 
+# #           + WhiteKernel(noise_level=0.1, noise_level_bounds=(1e-5, 1e5)))
 
 # pipe = make_pipeline(
 #     StandardScaler(),
 #     GaussianProcessRegressor(kernel=kernel, normalize_y=True, n_restarts_optimizer=20)
 # )
+
+pipe = make_pipeline(
+    StandardScaler(),
+    SVR(kernel='rbf', C=50, gamma=0.1) #  C=2, gamma=0.15
+)   
 
 y_loo = cross_val_predict(pipe, X, y, cv=LeaveOneOut(), n_jobs=-1,verbose=False)
 

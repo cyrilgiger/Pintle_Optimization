@@ -165,6 +165,18 @@ print(f"    dp_o_ana  : {dpo / 1e5:.3f} bar")
 print(f"    dp_o_pred : {dpo_pred[0] / 1e5:.3f} bar")  # drop '/ 1e5' if ox_dp in df_y is already in bar or [-]
 print(f"    ang_pred  : {ang_pred[0]:.2f} deg")
 
+#%% Export csv summary
+
+d_out = d_get_dim | {f"geo_{k}": v for k, v in d_dim.items()}
+d_out.update({
+    "Cdo": Cdo, "roo": roo, "mdo": mdo, 
+    "rof": rof, "mdf": mdf, "p_c": p_c
+})
+
+df_out = pd.DataFrame([d_out])
+df_out.insert(0, "case_id", "case_0000")
+df_out.to_csv("case_data3.csv", index=False)
+
 #%% Export dim for solidworks
 
 dim_units = {
